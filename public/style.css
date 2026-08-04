@@ -36,7 +36,11 @@ hr { border: 0; border-top: 1px solid #e3e9ef; margin: 12px 0; }
 
 /* bottom sheet */
 .sheet { position: fixed; z-index: 1200; left: 0; right: 0; bottom: 0; background: #fff; border-radius: 18px 18px 0 0; box-shadow: 0 -4px 30px rgba(0,0,0,.3); max-height: 82vh; display: flex; flex-direction: column; overflow: hidden; }
+.sheet:not(.hidden) { animation: sheet-in .2s ease-out; }
+@keyframes sheet-in { from { transform: translateY(100%); } }
+/* the grip is a real drag target now — give the thumb room around it */
 .sheet-grip { flex: none; width: 44px; height: 5px; border-radius: 3px; background: #ccd5de; margin: 8px auto 4px; }
+#summary { cursor: pointer; }
 #card-body, #addlead .panel-body { overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 6px 16px calc(24px + env(safe-area-inset-bottom, 0)); }
 
 .lead-title { font-size: 17px; font-weight: 700; margin: 4px 0 2px; padding-right: 36px; }

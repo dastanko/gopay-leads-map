@@ -104,7 +104,7 @@ function renderSummary(visible) {
     el.onclick = resetFilters;
     return;
   }
-  el.onclick = null;
+  el.onclick = () => { openPanel('listview'); renderList(); };
   const counts = {};
   for (const d of visible) counts[stageOf(d.id)] = (counts[stageOf(d.id)] || 0) + 1;
   const parts = Object.entries(STAGES)
@@ -220,6 +220,51 @@ $('#fab-locate').onclick = () => locate(() => map.setView([myLocation.lat, myLoc
 // ---------- panels ----------
 function openPanel(id) { $('#' + id).classList.remove('hidden'); }
 function closePanel(id) { $('#' + id).classList.add('hidden'); }
+
+// Drag a sheet or panel down to dismiss. Content scrolls as usual until it sits at the top —
+// only then does a downward pull start the dismiss, so scrolling and closing never fight.
+// Touch only: on desktop these are side panels with a close button.
+function enableSwipeDismiss(el, scroller, close) {
+  let y0 = 0, dy = 0, height = 0, active = false, moved = false;
+  const shift = (px) => { el.style.transform = px ? `translateY(${px}px)` : ''; };
+
+  el.addEventListener('touchstart', (e) => {
+    active = false;
+    if (e.touches.length !== 1) return;
+    if (scroller && scroller.contains(e.target) && scroller.scrollTop > 0) return;
+    active = true; moved = false; dy = 0;
+    y0 = e.touches[0].clientY;
+    height = el.getBoundingClientRect().height;
+    el.style.transition = 'none';
+  }, { passive: true });
+
+  el.addEventListener('touchmove', (e) => {
+    if (!active) return;
+    dy = e.touches[0].clientY - y0;
+    if (dy <= 0) { if (!moved) active = false; return; }   // upward — let the content scroll
+    if (!moved && dy < 8) return;                          // below this a tap is still a tap
+    moved = true;
+    if (e.cancelable) e.preventDefault();
+    shift(dy);
+  }, { passive: false });
+
+  const release = () => {
+    if (!active) return;
+    active = false;
+    el.style.transition = 'transform .2s ease-out';
+    if (moved && dy > Math.min(height * 0.3, 140)) {
+      shift(height);
+      setTimeout(() => { close(); shift(0); }, 180);
+    } else shift(0);
+  };
+  el.addEventListener('touchend', release);
+  el.addEventListener('touchcancel', release);
+}
+
+for (const [id, sel] of [['card', '#card-body'], ['addlead', '#addlead .panel-body'],
+                         ['drawer', '#drawer .panel-body'], ['listview', '#list-body']]) {
+  enableSwipeDismiss($('#' + id), $(sel), () => closePanel(id));
+}
 document.addEventListener('click', (e) => {
   const c = e.target.closest('[data-close]');
   if (c) closePanel(c.dataset.close);
