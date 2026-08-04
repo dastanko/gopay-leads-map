@@ -368,6 +368,7 @@ function renderTimeline(events) {
 }
 
 function recHtml(ev) {
+  if (ev.processing) return `<div class="tl-rec">🎙 <b>Запись</b> — 🧠 расшифровка идёт…</div>`;
   const kp = (ev.key_points || []).map((p) => `<li>${esc(p)}</li>`).join('');
   const cts = (ev.contacts || []).filter((c) => c.name).map((c) => `${esc(c.name)} ${esc(c.role || '')} ${esc(c.phone || '')}`).join(', ');
   const stageBtn = ev.suggested_stage && ev.suggested_stage !== stageOf(currentId)
@@ -422,7 +423,7 @@ function bindRecorder(leadId) {
 
 async function uploadRecording(leadId, blob, isRetry) {
   const status = $('#rec-status');
-  if (status) status.innerHTML = '<p class="muted">⏳ Загрузка и расшифровка… (не закрывай карточку)</p>';
+  if (status) status.innerHTML = '<p class="muted">⏳ Загружаю запись…</p>';
   try {
     const res = await fetch('/api/leads/' + encodeURIComponent(leadId) + '/recordings', {
       method: 'POST',
@@ -431,9 +432,10 @@ async function uploadRecording(leadId, blob, isRetry) {
     });
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const { event } = await res.json();
-    if (status) status.innerHTML = '';
-    toast('Запись расшифрована');
+    if (status) status.innerHTML = '<p class="muted">🧠 Расшифровка идёт — можно закрыть карточку</p>';
+    toast('Запись сохранена, расшифровываю');
     if (currentId === leadId) loadTimeline(leadId);
+    pollTranscript(leadId, event.id);
   } catch (e) {
     if (status) {
       status.innerHTML = '<p class="muted">⚠️ Не удалось загрузить запись. </p>';
@@ -443,6 +445,20 @@ async function uploadRecording(leadId, blob, isRetry) {
       b.onclick = () => uploadRecording(leadId, blob, true);
       status.append(b);
     }
+  }
+}
+
+async function pollTranscript(leadId, eventId) {
+  for (let i = 0; i < 40; i++) {                    // ~5 min at 8s
+    await new Promise((r) => setTimeout(r, 8000));
+    try {
+      const { events } = await api('/leads/' + encodeURIComponent(leadId) + '/events');
+      const ev = events.find((e) => e.id === eventId);
+      if (!ev || ev.processing) continue;
+      if (currentId === leadId) { renderTimeline(events); $('#rec-status').innerHTML = ''; }
+      toast('Расшифровка готова: ' + (allData.find((d) => d.id === leadId)?.name || ''));
+      return;
+    } catch (e) { /* offline — keep polling */ }
   }
 }
 

@@ -1,14 +1,14 @@
 const STAGES = ['new', 'visited', 'contact', 'talks', 'client', 'lost'];
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
 
     if (!authorized(request, url, env)) return json({ error: 'unauthorized' }, 401);
 
     try {
-      return await route(request, url, env);
+      return await route(request, url, env, ctx);
     } catch (e) {
       return json({ error: String(e.message || e) }, 500);
     }
@@ -30,7 +30,7 @@ function json(data, status = 200) {
 
 const now = () => new Date().toISOString();
 
-async function route(request, url, env) {
+async function route(request, url, env, ctx) {
   const { pathname } = url;
   const method = request.method;
   let m;
@@ -126,7 +126,7 @@ async function route(request, url, env) {
   }
 
   if ((m = pathname.match(/^\/api\/leads\/([^/]+)\/recordings$/)) && method === 'POST') {
-    return handleRecording(request, env, decodeURIComponent(m[1]));
+    return handleRecording(request, env, ctx, decodeURIComponent(m[1]));
   }
 
   if ((m = pathname.match(/^\/api\/recordings\/(.+)$/)) && method === 'GET') {
@@ -167,7 +167,10 @@ async function addEvent(env, leadId, type, payload) {
 
 // --- recording: R2 + Gemini (Files API upload avoids base64 CPU cost on the free tier) ---
 
-async function handleRecording(request, env, leadId) {
+// The audio is banked in R2 and the event row written before transcription starts, so a
+// 30-minute visit can't lose its recording to an edge timeout. Gemini runs in waitUntil
+// and patches the same row; the client polls the timeline until `processing` clears.
+async function handleRecording(request, env, ctx, leadId) {
   const mime = request.headers.get('Content-Type') || 'audio/mp4';
   const bytes = await request.arrayBuffer();
   if (bytes.byteLength < 1000) return json({ error: 'empty recording' }, 400);
@@ -175,20 +178,21 @@ async function handleRecording(request, env, leadId) {
   const key = `${leadId}/${Date.now().toString(36)}.${mime.includes('webm') ? 'webm' : 'm4a'}`;
   await env.RECORDINGS.put(key, bytes, { httpMetadata: { contentType: mime } });
 
-  let analysis;
-  try {
-    analysis = await transcribe(env, bytes, mime);
-  } catch (e) {
-    // recording is safe in R2 even if Gemini fails; surface the error but keep the event
-    analysis = { transcript: '', summary: 'Ошибка транскрибации: ' + (e.message || e), key_points: [], contacts: [], next_step: '', suggested_stage: null };
-  }
+  const base = { r2_key: key, mime, size: bytes.byteLength };
+  const ev = await addEvent(env, leadId, 'recording', { ...base, processing: true });
 
-  const ev = await addEvent(env, leadId, 'recording', {
-    r2_key: key,
-    mime,
-    size: bytes.byteLength,
-    ...analysis,
-  });
+  ctx.waitUntil(
+    transcribe(env, bytes, mime)
+      .catch((e) => ({
+        transcript: '', summary: 'Ошибка транскрибации: ' + (e.message || e),
+        key_points: [], contacts: [], next_step: '', suggested_stage: null,
+      }))
+      .then((analysis) =>
+        env.DB.prepare('UPDATE events SET payload = ? WHERE id = ?')
+          .bind(JSON.stringify({ ...base, ...analysis }), ev.id)
+          .run()
+      )
+  );
   return json({ event: ev });
 }
 
