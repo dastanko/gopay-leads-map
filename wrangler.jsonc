@@ -1,0 +1,23 @@
+{
+  "name": "gopay-leads",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-07-01",
+  "assets": {
+    "directory": "public",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "gopay-leads",
+      "database_id": "PLACEHOLDER-set-after-create"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "RECORDINGS",
+      "bucket_name": "gopay-leads-recordings"
+    }
+  ]
+}

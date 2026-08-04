@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>GoPay Обход</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📍</text></svg>">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div id="topbar">
+  <input id="search" type="search" placeholder="Поиск по названию, адресу…" autocomplete="off">
+  <button id="btn-filters" class="iconbtn" title="Фильтры">⚙︎</button>
+  <button id="btn-list" class="iconbtn" title="Список">☰</button>
+</div>
+
+<div id="map"></div>
+
+<div id="fabs">
+  <button id="fab-add" class="fab" title="Добавить объект">＋</button>
+  <button id="fab-locate" class="fab" title="Моё местоположение">◎</button>
+</div>
+
+<div id="summary"></div>
+
+<!-- filters drawer -->
+<div id="drawer" class="panel hidden">
+  <div class="panel-head"><b>Фильтры</b><button class="iconbtn close" data-close="drawer">✕</button></div>
+  <div class="panel-body">
+    <div class="frow" id="f-tiers"></div>
+    <div class="frow" id="f-stages"></div>
+    <details><summary>Категории (<span id="f-cats-count"></span>)</summary>
+      <div class="frow" style="margin:8px 0"><button class="chip" id="cats-all">все</button><button class="chip" id="cats-none">ни одной</button></div>
+      <div id="f-cats"></div>
+    </details>
+    <hr>
+    <div class="frow">
+      <button class="chip" id="btn-import">Импорт старых отметок</button>
+      <button class="chip" id="btn-export">Экспорт CSV</button>
+      <button class="chip" id="btn-logout">Сменить токен</button>
+    </div>
+    <input type="file" id="import-file" accept="application/json" hidden>
+  </div>
+</div>
+
+<!-- list / nearest view -->
+<div id="listview" class="panel hidden">
+  <div class="panel-head">
+    <div class="seg">
+      <button data-lmode="nearest" class="on">Рядом</button>
+      <button data-lmode="all">Все</button>
+    </div>
+    <button class="iconbtn close" data-close="listview">✕</button>
+  </div>
+  <div class="panel-body" id="list-body"></div>
+</div>
+
+<!-- lead card (bottom sheet) -->
+<div id="card" class="sheet hidden">
+  <div class="sheet-grip"></div>
+  <div id="card-body"></div>
+</div>
+
+<!-- add lead -->
+<div id="addlead" class="sheet hidden">
+  <div class="sheet-grip"></div>
+  <div class="panel-head"><b>Новый объект</b><button class="iconbtn close" data-close="addlead">✕</button></div>
+  <div class="panel-body">
+    <p class="muted" style="margin-top:0">Точка на карте — перетащи маркер, если нужно поправить.</p>
+    <input id="al-name" placeholder="Название *">
+    <div class="row2">
+      <select id="al-cat"></select>
+      <select id="al-tier"><option value="A">Tier A</option><option value="B" selected>Tier B</option><option value="C">Tier C</option></select>
+    </div>
+    <input id="al-addr" placeholder="Адрес">
+    <div class="row2">
+      <input id="al-phone" placeholder="Телефон" inputmode="tel">
+      <input id="al-wa" placeholder="WhatsApp" inputmode="tel">
+    </div>
+    <button class="primary" id="al-save">Сохранить</button>
+  </div>
+</div>
+
+<!-- login -->
+<div id="login" class="modal hidden">
+  <div class="modal-box">
+    <h3>GoPay Обход</h3>
+    <p class="muted">Введи токен доступа</p>
+    <input id="login-token" type="password" placeholder="токен" autocomplete="current-password">
+    <button class="primary" id="login-btn">Войти</button>
+    <p class="muted" id="login-err"></p>
+  </div>
+</div>
+
+<div id="toast" class="hidden"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
