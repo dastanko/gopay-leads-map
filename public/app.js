@@ -98,12 +98,19 @@ function updateMap() {
 }
 
 function renderSummary(visible) {
+  const el = $('#summary');
+  if (!visible.length) {                      // never leave a blank map without a way out
+    el.innerHTML = 'Под фильтры ничего не подходит · <b style="color:#16a34a">сбросить</b>';
+    el.onclick = resetFilters;
+    return;
+  }
+  el.onclick = null;
   const counts = {};
   for (const d of visible) counts[stageOf(d.id)] = (counts[stageOf(d.id)] || 0) + 1;
   const parts = Object.entries(STAGES)
     .filter(([k]) => counts[k])
     .map(([k, s]) => `${s.label}: ${counts[k]}`);
-  $('#summary').textContent = `${visible.length} объектов · ` + (parts.join(' · ') || '');
+  el.textContent = `${visible.length} объектов · ` + (parts.join(' · ') || '');
 }
 
 // ---------- filters ----------
@@ -124,6 +131,15 @@ function getFiltered() {
   );
 }
 
+// Every filter starts on, so a plain toggle made tapping "Tier A" HIDE tier A — the opposite
+// of what you mean when you tap it. Tapping while everything is on isolates instead, and the
+// last one can't be switched off into a blank map.
+function toggleFilter(set, key, all) {
+  if (set.size === all.length) { set.clear(); set.add(key); }
+  else if (!set.has(key)) set.add(key);
+  else { set.delete(key); if (!set.size) all.forEach((k) => set.add(k)); }
+}
+
 function chip(label, color, on, cb) {
   const b = document.createElement('button');
   b.className = 'chip' + (on ? ' on' : '');
@@ -134,17 +150,19 @@ function chip(label, color, on, cb) {
 }
 
 function renderFilters() {
+  const TIERS = ['A', 'B', 'C'];
   const ft = $('#f-tiers'); ft.innerHTML = '';
-  for (const t of ['A', 'B', 'C']) {
-    ft.append(chip('Tier ' + t, TIER_COLORS[t], filters.tiers.has(t), (b) => {
-      filters.tiers.has(t) ? filters.tiers.delete(t) : filters.tiers.add(t);
+  for (const t of TIERS) {
+    ft.append(chip('Tier ' + t, TIER_COLORS[t], filters.tiers.has(t), () => {
+      toggleFilter(filters.tiers, t, TIERS);
       renderFilters(); updateMap();
     }));
   }
+  const stageKeys = Object.keys(STAGES);
   const fs = $('#f-stages'); fs.innerHTML = '';
   for (const [k, s] of Object.entries(STAGES)) {
     fs.append(chip(s.label, s.color || '#556', filters.stages.has(k), () => {
-      filters.stages.has(k) ? filters.stages.delete(k) : filters.stages.add(k);
+      toggleFilter(filters.stages, k, stageKeys);
       renderFilters(); updateMap();
     }));
   }
@@ -153,12 +171,21 @@ function renderFilters() {
   $('#f-cats-count').textContent = `${filters.cats.size}/${cats.length}`;
   for (const c of cats) {
     const b = chip(c, '#16a34a', filters.cats.has(c), () => {
-      filters.cats.has(c) ? filters.cats.delete(c) : filters.cats.add(c);
+      toggleFilter(filters.cats, c, cats);
       renderFilters(); updateMap();
     });
     b.style.margin = '3px';
     fc.append(b);
   }
+}
+
+function resetFilters() {
+  filters.tiers = new Set(['A', 'B', 'C']);
+  filters.stages = new Set(Object.keys(STAGES));
+  filters.cats = new Set(allData.map((d) => d.cat));
+  filters.q = '';
+  $('#search').value = '';
+  renderFilters(); updateMap();
 }
 $('#cats-all').onclick = () => { allData.forEach((d) => filters.cats.add(d.cat)); renderFilters(); updateMap(); };
 $('#cats-none').onclick = () => { filters.cats.clear(); renderFilters(); updateMap(); };
