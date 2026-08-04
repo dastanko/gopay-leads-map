@@ -13,6 +13,22 @@ Cloudflare Worker (API) + D1 (состояние) + R2 (аудио) + Gemini (р
 | `schema.sql` | таблицы D1 |
 | `scripts/refresh-2gis.mjs` | обновление базы из 2ГИС |
 
+Прод: **https://gopay-leads.dastan-kozhomuratov.workers.dev**
+
+## Хранение аудио (R2) — пока выключено
+
+R2 не включён на аккаунте, поэтому запись **не сохраняется** — остаётся только расшифровка.
+Чтобы хранить оригиналы: Dashboard → R2 → Enable, затем
+
+```bash
+wrangler r2 bucket create gopay-leads-recordings
+# раскомментировать r2_buckets в wrangler.jsonc
+wrangler deploy
+```
+
+После этого расшифровка уходит в фон (запись сначала ложится в R2), и карточку можно
+закрывать сразу. Без R2 расшифровка идёт в том же запросе — ждать ~30-60 секунд.
+
 ## Деплой
 
 ```bash
