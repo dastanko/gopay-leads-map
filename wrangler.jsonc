@@ -1,0 +1,24 @@
+{
+  "name": "gopay-leads",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-07-01",
+  "assets": {
+    "directory": "public",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "gopay-leads",
+      "database_id": "e3370abe-47f1-4739-88a3-9ca9aedc9abc"
+    }
+  ],
+  // Audio is kept only when R2 is enabled on the account (Dashboard → R2 → Enable).
+  // After enabling: wrangler r2 bucket create gopay-leads-recordings, then uncomment.
+  // "r2_buckets": [
+  //   { "binding": "RECORDINGS", "bucket_name": "gopay-leads-recordings" }
+  // ]
+
+}
