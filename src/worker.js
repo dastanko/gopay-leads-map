@@ -130,7 +130,7 @@ async function route(request, url, env, ctx) {
   }
 
   if ((m = pathname.match(/^\/api\/recordings\/(.+)$/)) && method === 'GET') {
-    const obj = await env.RECORDINGS.get(decodeURIComponent(m[1]));
+    const obj = env.RECORDINGS && (await env.RECORDINGS.get(decodeURIComponent(m[1])));
     if (!obj) return json({ error: 'not found' }, 404);
     return new Response(obj.body, {
       headers: { 'Content-Type': obj.httpMetadata?.contentType || 'audio/mp4' },
@@ -176,9 +176,16 @@ async function handleRecording(request, env, ctx, leadId) {
   if (bytes.byteLength < 1000) return json({ error: 'empty recording' }, 400);
 
   const key = `${leadId}/${Date.now().toString(36)}.${mime.includes('webm') ? 'webm' : 'm4a'}`;
-  await env.RECORDINGS.put(key, bytes, { httpMetadata: { contentType: mime } });
+  const base = { r2_key: env.RECORDINGS ? key : '', mime, size: bytes.byteLength };
 
-  const base = { r2_key: key, mime, size: bytes.byteLength };
+  if (!env.RECORDINGS) {
+    // ponytail: R2 not enabled on the account — no durable copy, so transcribe inline.
+    // A failure then reaches the client, which still holds the blob and offers a retry.
+    const analysis = await transcribe(env, bytes, mime);
+    return json({ event: await addEvent(env, leadId, 'recording', { ...base, ...analysis }) });
+  }
+
+  await env.RECORDINGS.put(key, bytes, { httpMetadata: { contentType: mime } });
   const ev = await addEvent(env, leadId, 'recording', { ...base, processing: true });
 
   ctx.waitUntil(
